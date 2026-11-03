@@ -6,8 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 
 const PIX_KEY =
-  "00020126960014br.gov.bcb.pix01366e224ab6-231b-4153-a3b1-bf62771d97b70234Cofrinho de Guilherme  Apolinario 5204000053039865802BR5922Guilherme  Apolinario 6006Trairi61086269000062270523COFROTU3NDcxNzYwMDAwMDI63044329";
-
+"00020126990014br.gov.bcb.pix01363c30a0c9-d7df-49fe-b397-9dbc02baff8d0237Cofrinho de Raul Guilherme Lima Da Co5204000053039865802BR5925Raul Guilherme Lima Da Co6007Camocim61086240000062270523COFRVjIwMVMxMlRLMDAwMDI63040B00"
 export function PixCard() {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
