@@ -1,22 +1,21 @@
 "use client";
 
 import {
-  Gift as GiftIcon,
-  ImageOff,
   LoaderCircle,
   Pencil,
   Plus,
   Search,
   Trash2,
-  X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { AdminGift } from "@/lib/gifts";
 
 import { adminRequest } from "../admin-client";
+import { GiftFormDialog, type GiftPrefill } from "./GiftFormDialog";
+import { StoreButton } from "./StoreButton";
+import { Thumb } from "./Thumb";
 
 export type ManagedGift = AdminGift & {
   priceLabel: string;
@@ -45,13 +44,35 @@ const STATUS_STYLE: Record<string, string> = {
   Removido: "bg-black/5 text-[#777]",
 };
 
-export function GiftManager({ gifts }: { gifts: ManagedGift[] }) {
+export function GiftManager({
+  gifts,
+  prefill,
+}: {
+  gifts: ManagedGift[];
+  prefill: GiftPrefill | null;
+}) {
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [showRemoved, setShowRemoved] = useState(false);
-  const [editing, setEditing] = useState<ManagedGift | "new" | null>(null);
+  // Veio do botão "+ Lista Nosso Sim": já abre o cadastro preenchido.
+  const [editing, setEditing] = useState<ManagedGift | "new" | null>(
+    prefill ? "new" : null,
+  );
+  const [activePrefill, setActivePrefill] = useState(prefill);
   const [removingId, setRemovingId] = useState("");
   const [notice, setNotice] = useState<Notice>(null);
+
+  useEffect(() => {
+    // Limpa o endereço para o cadastro não reabrir ao atualizar a página.
+    if (prefill) {
+      window.history.replaceState(null, "", "/painel/presentes");
+    }
+  }, [prefill]);
+
+  function closeDialog() {
+    setEditing(null);
+    setActivePrefill(null);
+  }
 
   const active = gifts.filter((gift) => gift.status !== "Removido");
   const removed = gifts.filter((gift) => gift.status === "Removido");
@@ -110,7 +131,7 @@ export function GiftManager({ gifts }: { gifts: ManagedGift[] }) {
   }
 
   function handleSaved(message: string) {
-    setEditing(null);
+    closeDialog();
     setNotice({ kind: "success", text: message });
     router.refresh();
   }
@@ -217,11 +238,14 @@ export function GiftManager({ gifts }: { gifts: ManagedGift[] }) {
         )}
       </section>
 
+      <StoreButton />
+
       {editing && (
         <GiftFormDialog
           gift={editing === "new" ? null : editing}
+          prefill={editing === "new" ? activePrefill : null}
           categories={categories}
-          onClose={() => setEditing(null)}
+          onClose={closeDialog}
           onSaved={handleSaved}
         />
       )}
@@ -323,321 +347,3 @@ function AdminGiftCard({
   );
 }
 
-function Thumb({ src, alt }: { src: string; alt: string }) {
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => setFailed(false), [src]);
-
-  if (!src || failed) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-2 text-[#999]">
-        {src ? (
-          <>
-            <ImageOff aria-hidden="true" className="h-8 w-8" />
-            <span className="text-xs">Imagem não carregou</span>
-          </>
-        ) : (
-          <GiftIcon aria-hidden="true" className="h-10 w-10 text-[#6d1f32]/30" />
-        )}
-      </div>
-    );
-  }
-
-  return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={src}
-      alt={alt}
-      loading="lazy"
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
-      className="h-full w-full object-contain p-4"
-    />
-  );
-}
-
-type FormState = {
-  name: string;
-  category: string;
-  price: string;
-  description: string;
-  imageUrl: string;
-  storeUrl: string;
-};
-
-function GiftFormDialog({
-  gift,
-  categories,
-  onClose,
-  onSaved,
-}: {
-  gift: ManagedGift | null;
-  categories: string[];
-  onClose: () => void;
-  onSaved: (message: string) => void;
-}) {
-  const [form, setForm] = useState<FormState>({
-    name: gift?.name ?? "",
-    category: gift?.category ?? "",
-    price: gift?.price ?? "",
-    description: gift?.description ?? "",
-    imageUrl: gift?.imageUrl ?? "",
-    storeUrl: gift?.storeUrl ?? "",
-  });
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const firstFieldRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    firstFieldRef.current?.focus();
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, []);
-
-  useEffect(() => {
-    function handleKey(event: KeyboardEvent) {
-      if (event.key === "Escape" && !saving) onClose();
-    }
-
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [saving, onClose]);
-
-  function update(field: keyof FormState, value: string) {
-    setForm((current) => ({ ...current, [field]: value }));
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    if (saving) return;
-
-    if (!form.name.trim()) {
-      setError("Informe o nome do presente.");
-      return;
-    }
-
-    if (!/^https?:\/\//i.test(form.imageUrl.trim())) {
-      setError("Cole o endereço da imagem (começando com https://).");
-      return;
-    }
-
-    setSaving(true);
-    setError("");
-
-    const result = gift
-      ? await adminRequest(
-          `/api/painel/presentes/${encodeURIComponent(gift.id)}`,
-          "PUT",
-          form,
-        )
-      : await adminRequest("/api/painel/presentes", "POST", form);
-
-    setSaving(false);
-
-    if (result.success) {
-      onSaved(
-        gift
-          ? `"${form.name.trim()}" foi atualizado.`
-          : `"${form.name.trim()}" foi cadastrado e já aparece na lista.`,
-      );
-    } else {
-      setError(result.message);
-    }
-  }
-
-  const inputClass =
-    "mt-2 min-h-12 w-full rounded-2xl border border-black/10 bg-[#f8f6f2] px-4 text-[#1f1f1f] outline-none transition placeholder:text-[#999] focus:border-[#6d1f32] disabled:opacity-60";
-  const labelClass = "block text-sm font-semibold text-[#2b2b2b]";
-
-  return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-6">
-      <div
-        aria-hidden="true"
-        onClick={() => !saving && onClose()}
-        className="absolute inset-0 bg-[#1f1f1f]/55 backdrop-blur-sm"
-      />
-
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="gift-form-title"
-        className="relative max-h-[94vh] w-full overflow-y-auto rounded-t-[2rem] bg-white p-6 shadow-2xl sm:max-w-3xl sm:rounded-[2rem] sm:p-9"
-      >
-        <button
-          type="button"
-          onClick={onClose}
-          disabled={saving}
-          aria-label="Fechar"
-          className="absolute right-5 top-5 flex h-10 w-10 items-center justify-center rounded-full text-[#666] transition hover:bg-black/5 disabled:opacity-40"
-        >
-          <X aria-hidden="true" className="h-5 w-5" />
-        </button>
-
-        <h2
-          id="gift-form-title"
-          className="pr-12 font-[var(--font-heading)] text-4xl font-light text-[#1f1f1f]"
-        >
-          {gift ? "Editar presente" : "Novo presente"}
-        </h2>
-
-        <form onSubmit={handleSubmit} noValidate className="mt-7">
-          <div className="grid gap-6 md:grid-cols-[1fr_220px]">
-            <div className="space-y-5">
-              <div>
-                <label htmlFor="gift-name" className={labelClass}>
-                  Nome *
-                </label>
-                <input
-                  ref={firstFieldRef}
-                  id="gift-name"
-                  value={form.name}
-                  maxLength={120}
-                  disabled={saving}
-                  onChange={(event) => update("name", event.target.value)}
-                  placeholder="Ex.: Jogo de panelas"
-                  className={inputClass}
-                />
-              </div>
-
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="gift-category" className={labelClass}>
-                    Categoria
-                  </label>
-                  <input
-                    id="gift-category"
-                    list="gift-categories"
-                    value={form.category}
-                    maxLength={60}
-                    disabled={saving}
-                    onChange={(event) => update("category", event.target.value)}
-                    placeholder="Escolha ou digite"
-                    className={inputClass}
-                  />
-                  <datalist id="gift-categories">
-                    {categories.map((category) => (
-                      <option key={category} value={category} />
-                    ))}
-                  </datalist>
-                </div>
-
-                <div>
-                  <label htmlFor="gift-price" className={labelClass}>
-                    Preço estimado
-                  </label>
-                  <input
-                    id="gift-price"
-                    inputMode="decimal"
-                    value={form.price}
-                    maxLength={40}
-                    disabled={saving}
-                    onChange={(event) => update("price", event.target.value)}
-                    placeholder="Ex.: 349,90"
-                    className={inputClass}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="gift-description" className={labelClass}>
-                  Descrição
-                </label>
-                <textarea
-                  id="gift-description"
-                  rows={3}
-                  value={form.description}
-                  maxLength={600}
-                  disabled={saving}
-                  onChange={(event) => update("description", event.target.value)}
-                  placeholder="Cor, tamanho, modelo ou um recado para os convidados"
-                  className={`${inputClass} resize-none py-3`}
-                />
-                <p className="mt-1 text-right text-xs text-[#999]">
-                  {form.description.length}/600
-                </p>
-              </div>
-
-              <div>
-                <label htmlFor="gift-image" className={labelClass}>
-                  Endereço da imagem *
-                </label>
-                <input
-                  id="gift-image"
-                  type="url"
-                  value={form.imageUrl}
-                  disabled={saving}
-                  onChange={(event) => update("imageUrl", event.target.value)}
-                  placeholder="https://..."
-                  className={inputClass}
-                />
-                <p className="mt-1 text-xs leading-5 text-[#888]">
-                  Na loja, clique com o botão direito na foto do produto e
-                  escolha “Copiar endereço da imagem”.
-                </p>
-              </div>
-
-              <div>
-                <label htmlFor="gift-store" className={labelClass}>
-                  Link da loja
-                </label>
-                <input
-                  id="gift-store"
-                  type="url"
-                  value={form.storeUrl}
-                  disabled={saving}
-                  onChange={(event) => update("storeUrl", event.target.value)}
-                  placeholder="https://..."
-                  className={inputClass}
-                />
-              </div>
-            </div>
-
-            <div>
-              <p className={labelClass}>Prévia</p>
-              <div className="mt-2 h-52 overflow-hidden rounded-2xl border border-black/10 bg-[#f3efe8] md:h-56">
-                <Thumb src={form.imageUrl.trim()} alt="Prévia da imagem" />
-              </div>
-            </div>
-          </div>
-
-          {error && (
-            <div
-              role="alert"
-              className="mt-6 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm leading-6 text-red-700"
-            >
-              {error}
-            </div>
-          )}
-
-          <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={saving}
-              className="min-h-12 rounded-full border border-black/10 px-7 text-sm font-semibold text-[#555] transition hover:border-black/30 disabled:opacity-50"
-            >
-              Cancelar
-            </button>
-
-            <button
-              type="submit"
-              disabled={saving}
-              aria-busy={saving}
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#6d1f32] px-8 text-sm font-semibold text-white transition hover:bg-[#581827] disabled:cursor-wait disabled:opacity-70"
-            >
-              {saving && (
-                <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />
-              )}
-              {saving ? "Salvando..." : gift ? "Salvar alterações" : "Cadastrar presente"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-}

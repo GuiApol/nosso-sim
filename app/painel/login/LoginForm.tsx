@@ -15,7 +15,11 @@ type LoginResponse = {
   message: string;
 };
 
-export function LoginForm() {
+export function LoginForm({
+  next = "/painel",
+}: {
+  next?: string;
+}) {
   const router = useRouter();
 
   const [password, setPassword] = useState("");
@@ -54,7 +58,7 @@ export function LoginForm() {
         );
       }
 
-      router.replace("/painel");
+      router.replace(next);
       router.refresh();
     } catch (error) {
       setError(

@@ -20,10 +20,19 @@ export async function hasDashboardSession() {
 }
 
 // Para páginas do painel: sem sessão válida, volta para o login.
-export async function requireDashboardSession() {
+// "next" faz o login retornar para a página pedida (só caminhos do painel).
+export async function requireDashboardSession(next?: string) {
   if (!(await hasDashboardSession())) {
-    redirect("/painel/login");
+    redirect(
+      next && isSafePanelPath(next)
+        ? `/painel/login?next=${encodeURIComponent(next)}`
+        : "/painel/login",
+    );
   }
+}
+
+export function isSafePanelPath(path: string) {
+  return /^\/painel(\/[\w-]*)*(\?[^#]*)?$/.test(path) && !path.startsWith("//");
 }
 
 // Para rotas de API: aceita só chamadas vindas do próprio site.

@@ -4,6 +4,7 @@
 export type AdminResult = {
   success: boolean;
   message: string;
+  data: Record<string, unknown>;
 };
 
 export async function adminRequest(
@@ -23,10 +24,16 @@ export async function adminRequest(
     return {
       success: false,
       message: "Sem conexão. Verifique a internet e tente novamente.",
+      data: {},
     };
   }
 
-  let result: { success?: boolean; message?: string; sessionExpired?: boolean };
+  let result: {
+    success?: boolean;
+    message?: string;
+    sessionExpired?: boolean;
+    [key: string]: unknown;
+  };
 
   try {
     result = await response.json();
@@ -43,6 +50,7 @@ export async function adminRequest(
     message:
       result.message ??
       (response.ok ? "Feito." : "Não foi possível concluir a operação."),
+    data: result,
   };
 }
 

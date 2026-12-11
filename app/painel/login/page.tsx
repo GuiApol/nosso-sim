@@ -5,10 +5,21 @@ import {
   DASHBOARD_COOKIE_NAME,
   verifyDashboardSession,
 } from "@/lib/dashboard-auth";
+import { isSafePanelPath } from "@/lib/dashboard-session";
 
 import { LoginForm } from "./LoginForm";
 
-export default async function DashboardLoginPage() {
+export default async function DashboardLoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string | string[] }>;
+}) {
+  const { next: rawNext } = await searchParams;
+  const nextValue = Array.isArray(rawNext) ? rawNext[0] : rawNext;
+  // Depois do login, volta para a página do painel que foi pedida.
+  const next =
+    nextValue && isSafePanelPath(nextValue) ? nextValue : "/painel";
+
   const cookieStore = await cookies();
 
   const session = cookieStore.get(
@@ -16,8 +27,8 @@ export default async function DashboardLoginPage() {
   )?.value;
 
   if (verifyDashboardSession(session)) {
-    redirect("/painel");
+    redirect(next);
   }
 
-  return <LoginForm />;
+  return <LoginForm next={next} />;
 }
