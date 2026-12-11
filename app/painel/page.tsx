@@ -16,6 +16,7 @@ import {
 } from "@/lib/dashboard-data";
 
 import { DashboardTable } from "./DashboardTable";
+import { PanelShell } from "./PanelShell";
 
 export const dynamic = "force-dynamic";
 
@@ -60,70 +61,38 @@ export default async function DashboardPage() {
     );
 
   return (
-    <main className="min-h-screen bg-[#f8f6f2] px-5 py-8 sm:px-8 lg:px-12">
-      <div className="mx-auto max-w-7xl">
-        <header className="flex flex-col gap-6 border-b border-black/10 pb-8 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.35em] text-[#7c8465]">
-              Nosso Sim
-            </p>
+    <PanelShell
+      active="convidados"
+      description="Acompanhe as respostas recebidas pelo convite."
+    >
+      <section className="mt-10 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          icon={<MessageCircle />}
+          label="Respostas"
+          value={responses.length}
+        />
 
-            <h1 className="mt-3 font-[var(--font-heading)] text-5xl font-light text-[#1f1f1f]">
-              Painel dos noivos
-            </h1>
+        <StatCard
+          icon={<UserRoundCheck />}
+          label="Confirmaram"
+          value={confirmedResponses.length}
+        />
 
-            <p className="mt-3 text-[#666]">
-              Acompanhe as respostas recebidas pelo
-              convite.
-            </p>
-          </div>
+        <StatCard
+          icon={<CheckCircle2 />}
+          label="Pessoas confirmadas"
+          value={confirmedPeople}
+        />
 
-          <form
-            action="/api/dashboard/logout"
-            method="post"
-          >
-            <button
-              type="submit"
-              className="rounded-full border border-[#6d1f32] px-7 py-3 text-sm font-semibold text-[#6d1f32] transition hover:bg-[#6d1f32] hover:text-white"
-            >
-              Sair
-            </button>
-          </form>
-        </header>
+        <StatCard
+          icon={<UserRoundX />}
+          label="Não poderão ir"
+          value={declinedResponses.length}
+        />
+      </section>
 
-        <section className="mt-10 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard
-            icon={<MessageCircle />}
-            label="Respostas"
-            value={responses.length}
-          />
-
-          <StatCard
-            icon={<UserRoundCheck />}
-            label="Confirmaram"
-            value={confirmedResponses.length}
-          />
-
-          <StatCard
-            icon={<CheckCircle2 />}
-            label="Pessoas confirmadas"
-            value={confirmedPeople}
-          />
-
-          <StatCard
-            icon={<UserRoundX />}
-            label="Não poderão ir"
-            value={declinedResponses.length}
-          />
-        </section>
-       <DashboardTable responses={responses} />
-       <section className="mt-10 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-  {/* cards de estatísticas */}
-</section>
-
-<DashboardTable responses={responses} />
-      </div>
-    </main>
+      <DashboardTable responses={responses} />
+    </PanelShell>
   );
 }
 
@@ -153,22 +122,4 @@ function StatCard({
       </p>
     </article>
   );
-}
-
-function formatDate(value: string) {
-  if (!value) {
-    return "—";
-  }
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-
-  return new Intl.DateTimeFormat("pt-BR", {
-    dateStyle: "short",
-    timeStyle: "short",
-    timeZone: "America/Fortaleza",
-  }).format(date);
 }
